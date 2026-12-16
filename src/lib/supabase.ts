@@ -332,12 +332,34 @@ export async function listSeatAssignments(): Promise<SeatAssignment[]> {
   return (data ?? []) as SeatAssignment[]
 }
 
-export async function assignGuestToTable(guestId: string, tableId: string): Promise<{ error: Error | null }> {
+// seat_number may not exist yet if the migration was not applied
+let seatNumberSupported = true
+export function isSeatNumberSupported() { return seatNumberSupported }
+const isMissingSeatColumn = (e: { message?: string } | null) => !!e && /seat_number/.test(e.message ?? '')
+
+export async function assignGuestToTable(guestId: string, tableId: string, seatNumber?: number | null): Promise<{ error: Error | null }> {
   const db = getClient()
   if (!db) return { error: new Error('Supabase no configurado') }
   await db.from('seat_assignments').delete().eq('guest_id', guestId)
-  const { error } = await db.from('seat_assignments').insert({ guest_id: guestId, table_id: tableId })
+  const row: Record<string, unknown> = { guest_id: guestId, table_id: tableId }
+  if (seatNumberSupported && seatNumber != null) row.seat_number = seatNumber
+  let { error } = await db.from('seat_assignments').insert(row)
+  if (isMissingSeatColumn(error)) {
+    seatNumberSupported = false
+    ;({ error } = await db.from('seat_assignments').insert({ guest_id: guestId, table_id: tableId }))
+  }
   return { error: error as Error | null }
+}
+
+export async function updateSeatNumbers(updates: Array<{ guestId: string; seat: number | null }>): Promise<{ error: Error | null }> {
+  const db = getClient()
+  if (!db) return { error: new Error('Supabase no configurado') }
+  if (!seatNumberSupported || updates.length === 0) return { error: null }
+  const results = await Promise.all(updates.map(u =>
+    db.from('seat_assignments').update({ seat_number: u.seat }).eq('guest_id', u.guestId)))
+  const err = results.find(r => r.error)?.error ?? null
+  if (isMissingSeatColumn(err)) { seatNumberSupported = false; return { error: null } }
+  return { error: err as Error | null }
 }
 
 export async function removeGuestFromTable(guestId: string): Promise<{ error: Error | null }> {

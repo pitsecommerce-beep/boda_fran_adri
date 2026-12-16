@@ -93,6 +93,7 @@ create table if not exists public.rsvps (
 -- alter table public.guests add column if not exists group_id uuid;
 -- alter table public.guests add column if not exists side text check (side in ('bride', 'groom'));
 -- alter table public.guests add column if not exists invitation_delivered boolean not null default false;
+-- alter table public.seat_assignments add column if not exists seat_number integer;
 
 create index if not exists rsvps_guest_id_idx on public.rsvps (guest_id);
 
@@ -203,6 +204,7 @@ create table if not exists public.seat_assignments (
   id         uuid        primary key default gen_random_uuid(),
   guest_id   uuid        not null references public.guests(id) on delete cascade,
   table_id   uuid        not null references public.seating_tables(id) on delete cascade,
+  seat_number integer,
   created_at timestamptz not null default now(),
   unique(guest_id)
 );
