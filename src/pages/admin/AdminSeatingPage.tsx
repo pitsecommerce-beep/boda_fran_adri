@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import AdminLayout from '@/components/admin/AdminLayout'
 import type { Guest, GuestGroup, SeatingTable, SeatAssignment, LayoutElement, LayoutElementKind } from '@/types'
 import {
@@ -491,20 +491,68 @@ export default function AdminSeatingPage() {
     if (error) void loadData()
   }
 
-  // ── Zoom via wheel ────────────────────────────────────────────────
-  const handleWheel = useCallback((e: WheelEvent) => {
-    if (e.ctrlKey || e.metaKey) {
-      e.preventDefault()
-      setZoom(z => Math.min(1.5, Math.max(0.25, z - e.deltaY * 0.001)))
-    }
+  // ── Zoom: trackpad pinch, Ctrl/⌘ + scroll, Safari gestures ────────
+  // Two-finger scroll on the trackpad pans the plan (native scroll).
+  const MIN_ZOOM = 0.25
+  const MAX_ZOOM = 2
+  const zoomRef = useRef(zoom)
+  const zoomAnchor = useRef<{ x: number; y: number; from: number } | null>(null)
+
+  /** Zooms keeping the canvas point under (clientX, clientY) fixed. */
+  const zoomAt = useCallback((next: number, clientX?: number, clientY?: number) => {
+    const vp = viewportRef.current
+    const prev = zoomRef.current
+    const z = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, next))
+    if (!vp || z === prev) return
+    const rect = vp.getBoundingClientRect()
+    const x = clientX !== undefined ? clientX - rect.left : vp.clientWidth / 2
+    const y = clientY !== undefined ? clientY - rect.top : vp.clientHeight / 2
+    zoomAnchor.current = { x, y, from: prev }
+    zoomRef.current = z
+    setZoom(z)
   }, [])
 
+  // After a zoom change, adjust scroll so the anchor point stays in place
+  useLayoutEffect(() => {
+    const vp = viewportRef.current
+    const a = zoomAnchor.current
+    zoomRef.current = zoom
+    if (!vp || !a) return
+    const ratio = zoom / a.from
+    vp.scrollLeft = (vp.scrollLeft + a.x) * ratio - a.x
+    vp.scrollTop = (vp.scrollTop + a.y) * ratio - a.y
+    zoomAnchor.current = null
+  }, [zoom])
+
+  const hasViewport = !loading && tab === 'plan'
   useEffect(() => {
     const vp = viewportRef.current
     if (!vp) return
-    vp.addEventListener('wheel', handleWheel, { passive: false })
-    return () => vp.removeEventListener('wheel', handleWheel)
-  }, [handleWheel])
+    const onWheel = (e: WheelEvent) => {
+      // Trackpad pinch arrives as wheel + ctrlKey in Chrome, Edge and Firefox
+      if (!(e.ctrlKey || e.metaKey)) return
+      e.preventDefault()
+      const delta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY
+      zoomAt(zoomRef.current * Math.exp(-delta * 0.01), e.clientX, e.clientY)
+    }
+    // Safari pinch
+    let gestureStart = 1
+    type GestureEv = Event & { scale: number; clientX: number; clientY: number }
+    const onGestureStart = (e: Event) => { e.preventDefault(); gestureStart = zoomRef.current }
+    const onGestureChange = (e: Event) => {
+      e.preventDefault()
+      const g = e as GestureEv
+      zoomAt(gestureStart * g.scale, g.clientX, g.clientY)
+    }
+    vp.addEventListener('wheel', onWheel, { passive: false })
+    vp.addEventListener('gesturestart', onGestureStart)
+    vp.addEventListener('gesturechange', onGestureChange)
+    return () => {
+      vp.removeEventListener('wheel', onWheel)
+      vp.removeEventListener('gesturestart', onGestureStart)
+      vp.removeEventListener('gesturechange', onGestureChange)
+    }
+  }, [hasViewport, zoomAt])
 
   const getFirstName = (n: string) => n.split(' ')[0]
 
@@ -747,16 +795,16 @@ export default function AdminSeatingPage() {
               <div className="flex-1" />
               {/* Zoom */}
               <div className="flex items-center gap-1.5">
-                <button onClick={() => setZoom(z => Math.max(0.25, +(z - 0.1).toFixed(2)))}
+                <button onClick={() => zoomAt(+(zoom - 0.1).toFixed(2))}
                   className="w-7 h-7 rounded font-sans text-xs font-bold flex items-center justify-center"
                   style={{ background: 'white', border: '1px solid var(--color-border)', color: 'var(--color-dark)' }}>-</button>
                 <span className="font-sans text-xs w-10 text-center" style={{ color: 'var(--color-muted)' }}>
                   {Math.round(zoom * 100)}%
                 </span>
-                <button onClick={() => setZoom(z => Math.min(1.5, +(z + 0.1).toFixed(2)))}
+                <button onClick={() => zoomAt(+(zoom + 0.1).toFixed(2))}
                   className="w-7 h-7 rounded font-sans text-xs font-bold flex items-center justify-center"
                   style={{ background: 'white', border: '1px solid var(--color-border)', color: 'var(--color-dark)' }}>+</button>
-                <button onClick={() => setZoom(0.65)}
+                <button onClick={() => zoomAt(0.65)}
                   className="px-1.5 h-7 rounded font-sans text-xs flex items-center justify-center"
                   style={{ background: 'white', border: '1px solid var(--color-border)', color: 'var(--color-muted)' }}>
                   Ajustar
@@ -810,7 +858,7 @@ export default function AdminSeatingPage() {
 
             {/* Hint */}
             <p className="font-sans text-xs mt-1.5" style={{ color: 'var(--color-muted)' }}>
-              Arrastra mesas y elementos para moverlos &middot; Ctrl+scroll para zoom &middot; Arrastra invitados de la lista a una mesa
+              Arrastra mesas y elementos para moverlos &middot; Pellizca el touchpad o Ctrl+scroll para zoom &middot; Arrastra invitados de la lista a una mesa
             </p>
             {elementsLocal && elements.length > 0 && (
               <p className="font-sans text-xs mt-0.5" style={{ color: '#856404' }}>
