@@ -12,9 +12,11 @@ const NAV_ITEMS = [
 interface Props {
   children: ReactNode
   title: string
+  /** Use a wider content area (e.g. the seating plan) */
+  wide?: boolean
 }
 
-export default function AdminLayout({ children, title }: Props) {
+export default function AdminLayout({ children, title, wide }: Props) {
   return (
     <div className="min-h-screen" style={{ background: 'var(--color-cream)' }}>
       {/* Top bar */}
@@ -69,7 +71,7 @@ export default function AdminLayout({ children, title }: Props) {
       </header>
 
       {/* Content */}
-      <main className="max-w-6xl mx-auto px-4 py-8">
+      <main className={`${wide ? 'max-w-[1600px]' : 'max-w-6xl'} mx-auto px-4 py-8`}>
         <h1 className="font-serif text-3xl mb-6" style={{ color: 'var(--color-dark)' }}>
           {title}
         </h1>

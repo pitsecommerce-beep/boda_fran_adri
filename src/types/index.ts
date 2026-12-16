@@ -99,6 +99,8 @@ export interface SeatAssignment {
   id: string
   guest_id: string
   table_id: string
+  /** 0-based seat index around the table (null = auto) */
+  seat_number?: number | null
   created_at: string
 }
 
