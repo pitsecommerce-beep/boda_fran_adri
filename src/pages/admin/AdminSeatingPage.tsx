@@ -117,6 +117,7 @@ export default function AdminSeatingPage() {
   const [search, setSearch] = useState('')
   const [filterGroup, setFilterGroup] = useState<string>('all')
   const [filterSeat, setFilterSeat] = useState<'all' | 'seated' | 'unseated'>('all')
+  const [filterDelivered, setFilterDelivered] = useState<'all' | 'delivered' | 'pending'>('all')
   const [filterSide, setFilterSide] = useState<'all' | 'bride' | 'groom' | 'none'>('all')
   const [selectedTable, setSelectedTable] = useState<string | null>(null)
   const [selectedElement, setSelectedElement] = useState<string | null>(null)
@@ -206,10 +207,12 @@ export default function AdminSeatingPage() {
     }
     if (filterSide === 'none') list = list.filter(g => !g.side)
     else if (filterSide !== 'all') list = list.filter(g => g.side === filterSide)
+    if (filterDelivered === 'delivered') list = list.filter(g => g.invitation_delivered)
+    if (filterDelivered === 'pending') list = list.filter(g => !g.invitation_delivered)
     if (filterSeat === 'seated') list = list.filter(g => assignedGuestIds.has(g.id))
     if (filterSeat === 'unseated') list = list.filter(g => !assignedGuestIds.has(g.id))
     return list.sort((a, b) => a.name.localeCompare(b.name))
-  }, [guests, search, filterGroup, filterSeat, filterSide, assignedGuestIds])
+  }, [guests, search, filterGroup, filterSeat, filterSide, filterDelivered, assignedGuestIds])
 
   // ── Convert mouse event to canvas coordinates ─────────────────────
   const toCanvas = (e: React.MouseEvent): { x: number; y: number } | null => {
@@ -880,6 +883,13 @@ export default function AdminSeatingPage() {
                   <option value="seated">Sentados</option>
                 </select>
               </div>
+              <select value={filterDelivered} onChange={e => setFilterDelivered(e.target.value as 'all' | 'delivered' | 'pending')}
+                className="w-full px-1.5 py-1 rounded font-sans text-xs mb-2"
+                style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', color: 'var(--color-dark)' }}>
+                <option value="all">Invitación: todas</option>
+                <option value="delivered">Invitación entregada</option>
+                <option value="pending">Invitación sin entregar</option>
+              </select>
               <div className="flex gap-1 mb-2">
                 {([
                   { v: 'all', l: 'Todos' },
