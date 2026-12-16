@@ -217,6 +217,26 @@ create policy "seat_assignments: public read"
 create policy "seat_assignments: public all"
   on public.seat_assignments for all using (true) with check (true);
 
+-- ─── Tabla: layout_elements ──────────────────────────────────────────────────
+-- Elementos decorativos del plano (pista de baile, DJ, barra, etc.)
+create table if not exists public.layout_elements (
+  id         uuid        primary key default gen_random_uuid(),
+  kind       text        not null default 'other',
+  label      text        not null default '',
+  x          double precision not null default 100,
+  y          double precision not null default 100,
+  width      double precision not null default 240,
+  height     double precision not null default 180,
+  created_at timestamptz not null default now()
+);
+
+alter table public.layout_elements enable row level security;
+
+create policy "layout_elements: public read"
+  on public.layout_elements for select using (true);
+create policy "layout_elements: public all"
+  on public.layout_elements for all using (true) with check (true);
+
 -- ─── Función helper: updated_at automático ───────────────────────────────────
 create or replace function public.set_updated_at()
 returns trigger language plpgsql as $$
