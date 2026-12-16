@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { findGuestBySlug } from '@/lib/slug'
-import type { WeddingConfig, Guest, RSVP, GuestGroup, SeatingTable, SeatAssignment } from '@/types'
+import type { WeddingConfig, Guest, RSVP, GuestGroup, SeatingTable, SeatAssignment, LayoutElement } from '@/types'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
@@ -286,6 +286,39 @@ export async function deleteSeatingTable(id: string): Promise<{ error: Error | n
   const db = getClient()
   if (!db) return { error: new Error('Supabase no configurado') }
   const { error } = await db.from('seating_tables').delete().eq('id', id)
+  return { error: error as Error | null }
+}
+
+// ─── Layout Elements (pista de baile, DJ, etc.) ──────────────────────────────
+
+/** Returns null when the table is unavailable (e.g. migration not applied yet). */
+export async function listLayoutElements(): Promise<LayoutElement[] | null> {
+  const db = getClient()
+  if (!db) return null
+  const { data, error } = await db.from('layout_elements').select('*').order('created_at')
+  if (error) { console.warn('layout_elements no disponible:', error.message); return null }
+  return (data ?? []) as LayoutElement[]
+}
+
+export async function createLayoutElement(el: Omit<LayoutElement, 'id' | 'created_at'>): Promise<LayoutElement | null> {
+  const db = getClient()
+  if (!db) return null
+  const { data, error } = await db.from('layout_elements').insert(el).select().single()
+  if (error) { console.error('Error creating layout element:', error); return null }
+  return data as LayoutElement
+}
+
+export async function updateLayoutElement(id: string, updates: Partial<Omit<LayoutElement, 'id' | 'created_at'>>): Promise<{ error: Error | null }> {
+  const db = getClient()
+  if (!db) return { error: new Error('Supabase no configurado') }
+  const { error } = await db.from('layout_elements').update(updates).eq('id', id)
+  return { error: error as Error | null }
+}
+
+export async function deleteLayoutElement(id: string): Promise<{ error: Error | null }> {
+  const db = getClient()
+  if (!db) return { error: new Error('Supabase no configurado') }
+  const { error } = await db.from('layout_elements').delete().eq('id', id)
   return { error: error as Error | null }
 }
 

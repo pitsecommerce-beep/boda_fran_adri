@@ -82,6 +82,19 @@ export interface SeatingTable {
   created_at: string
 }
 
+export type LayoutElementKind = 'dance_floor' | 'dj' | 'bar' | 'stage' | 'entrance' | 'cake' | 'photo' | 'other'
+
+export interface LayoutElement {
+  id: string
+  kind: LayoutElementKind
+  label: string
+  x: number
+  y: number
+  width: number
+  height: number
+  created_at: string
+}
+
 export interface SeatAssignment {
   id: string
   guest_id: string
